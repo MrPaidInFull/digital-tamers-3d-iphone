@@ -1,0 +1,154 @@
+name: iOS IPA
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ios-ipa-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GAME_URL: https://digital-tamers-3d-gtm3bc-preview.freebuff.site
+
+jobs:
+  build:
+    name: Build unsigned iPhone IPA
+    runs-on: macos-15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download game files (www) and check hashes
+        run: |
+          set -euo pipefail
+          mkdir -p www/models www/vendor/fonts
+          for f in \
+            index.html style.css game.js stage.js models.js icon.png \
+            models/partner.js models/wilds1.js models/wilds2.js \
+            vendor/three.module.min.js \
+            vendor/fonts/OFL-PressStart2P.txt \
+            vendor/fonts/OFL-Silkscreen.txt \
+            vendor/fonts/press-start-2p-latin.woff2 \
+            vendor/fonts/silkscreen-400-latin.woff2 \
+            vendor/fonts/silkscreen-700-latin.woff2
+          do
+            curl -fsSL --retry 3 -o "www/$f" "$GAME_URL/$f"
+          done
+          shasum -a 256 -c <<'HASHES'
+          196b915857f58b2c8fc76f8be60868aaa8ac143bfb88c69be3311cd4060b94c8  www/index.html
+          1d3604dc6ffb0e3e1d8e08582446dfb1a2f43b04f57999d2a68a9fc8ffab1168  www/style.css
+          ee25e22ee235bc455a34d05a7b5672fd2e0fd0f091371eece45afa6a957351cf  www/game.js
+          3f798476386c08a35cabc449795bfde2df9524579c55185f6ee4f6fe05793f59  www/stage.js
+          e0f7f742526cc1f17fdf2f3738d6b5a8ecc979c1bab7ed6eb1d93905ee9e1559  www/models.js
+          07873b780c830368bc2c7c8cdbffa58ed932c0d93f6d34df48d6cf37aa91f488  www/icon.png
+          379222c986ae2052a2c5e9bf63bbf2fb9af35e43178f7c1f0a099a5375715b29  www/models/partner.js
+          d091c402e5a96019a35e4d9e68faa7f2137e6f3745089c3216407204d7c378fe  www/models/wilds1.js
+          f35e88e28850ad41b2d4636646f1b8a7422b792bea465e8e24f5b9643bc6eec4  www/models/wilds2.js
+          3e690ac7d180b0aadf0891bea39eec643e29e2d3e75c99b18689518665f69ba6  www/vendor/three.module.min.js
+          705960c3281a5765ecc0b59bd4ed7ca59eed165748076bc2fc3e8fdbfeb944b0  www/vendor/fonts/OFL-PressStart2P.txt
+          86c5e9c9382cdcc5948704fdfe60f2aa164a719746931219a42736ecd9cefbd3  www/vendor/fonts/OFL-Silkscreen.txt
+          afec86997fdaf54af1f59358fa2c1e2a0f1d04146edad18e5cd141d0384a7548  www/vendor/fonts/press-start-2p-latin.woff2
+          e6c72ea4702249202bcdd79d3343057e4e25ef1f04e3fcffd8602ab53b40b4cc  www/vendor/fonts/silkscreen-400-latin.woff2
+          5741b7f01a127f40ed70281fa2f686e8fc2cfe241930a120e4d1a1cebe78f995  www/vendor/fonts/silkscreen-700-latin.woff2
+          HASHES
+          find www -type f | sort
+          du -sh www
+
+      - name: Make 1024x1024 app icon from www/icon.png
+        run: |
+          set -euo pipefail
+          sips -z 1024 1024 www/icon.png --out Assets.xcassets/AppIcon.appiconset/AppIcon1024.png
+          file Assets.xcassets/AppIcon.appiconset/AppIcon1024.png
+
+      - name: Check tools (Xcode, XcodeGen)
+        run: |
+          set -e
+          if ! command -v xcodegen >/dev/null 2>&1; then
+            brew install xcodegen
+          fi
+          xcodegen --version
+          xcodebuild -version
+
+      - name: Generate Xcode project
+        run: |
+          set -e
+          xcodegen generate
+          ls -la
+
+      - name: Build app (unsigned)
+        run: |
+          set -eo pipefail
+          xcodebuild \
+            -project DigitalTamers3D.xcodeproj \
+            -scheme DigitalTamers3D \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination "generic/platform=iOS" \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="" \
+            build | tee xcodebuild.log | tail -n 40
+
+      - name: Package IPA
+        run: |
+          set -eo pipefail
+          APP=build/Build/Products/Release-iphoneos/DigitalTamers3D.app
+          test -d "$APP"
+          test -x "$APP/DigitalTamers3D"
+          test -f "$APP/www/index.html"
+          test -f "$APP/www/game.js"
+          test -f "$APP/www/models.js"
+          test -f "$APP/www/stage.js"
+          test -f "$APP/www/models/partner.js"
+          test -f "$APP/www/vendor/three.module.min.js"
+          test -f "$APP/www/vendor/fonts/press-start-2p-latin.woff2"
+          test -f "$APP/Assets.car"
+          mkdir -p Payload
+          cp -R "$APP" Payload/
+          zip -qry DigitalTamers3D-iPhone.ipa Payload
+          unzip -t DigitalTamers3D-iPhone.ipa | tail -n 2
+          unzip -l DigitalTamers3D-iPhone.ipa | sed -n '1,60p'
+          ls -la DigitalTamers3D-iPhone.ipa
+          shasum -a 256 DigitalTamers3D-iPhone.ipa
+          echo "Display name: $(plutil -extract CFBundleDisplayName raw "$APP/Info.plist")"
+          echo "Bundle id: $(plutil -extract CFBundleIdentifier raw "$APP/Info.plist")"
+          echo "Version: $(plutil -extract CFBundleShortVersionString raw "$APP/Info.plist")"
+          echo "Minimum OS: $(plutil -extract MinimumOSVersion raw "$APP/Info.plist")"
+          echo "Icon name: $(plutil -extract CFBundleIcons.CFBundlePrimaryIcon.CFBundleIconName raw "$APP/Info.plist" 2>&1 || true)"
+          ls -la "$APP/www" "$APP/www/models"
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: DigitalTamers3D-iPhone-ipa
+          path: DigitalTamers3D-iPhone.ipa
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish IPA to GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          NOTES="Unsigned IPA for Digital Tamers 3D (iOS 17 or later). Install with Sideloadly and a free Apple ID. With a free Apple ID the app works for 7 days; install it again to renew."
+          gh release view ipa-build --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
+            gh release create ipa-build --repo "$GITHUB_REPOSITORY" --title "Digital Tamers 3D iPhone IPA" --notes "$NOTES"
+          gh release upload ipa-build DigitalTamers3D-iPhone.ipa --repo "$GITHUB_REPOSITORY" --clobber
+
+      - name: Job summary
+        run: |
+          {
+            echo "### Digital Tamers 3D iPhone IPA"
+            echo ""
+            echo "- File: \`DigitalTamers3D-iPhone.ipa\`"
+            echo "- Size: $(stat -f%z DigitalTamers3D-iPhone.ipa) bytes"
+            echo "- SHA-256: \`$(shasum -a 256 DigitalTamers3D-iPhone.ipa | awk '{print $1}')\`"
+            echo "- Download: the **ipa-build** release asset or the workflow artifact."
+          } >> "$GITHUB_STEP_SUMMARY"
