@@ -1,0 +1,7 @@
+www/
+build/
+Payload/
+*.xcodeproj/
+*.ipa
+README.txt
+Assets.xcassets/AppIcon.appiconset/AppIcon1024.png
