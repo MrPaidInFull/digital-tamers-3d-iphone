@@ -42,13 +42,13 @@ jobs:
           shasum -a 256 -c <<'HASHES'
           196b915857f58b2c8fc76f8be60868aaa8ac143bfb88c69be3311cd4060b94c8  www/index.html
           1d3604dc6ffb0e3e1d8e08582446dfb1a2f43b04f57999d2a68a9fc8ffab1168  www/style.css
-          ee25e22ee235bc455a34d05a7b5672fd2e0fd0f091371eece45afa6a957351cf  www/game.js
+          b4b358a774c85f00d7dbcbdb302072eacb27ba420f8201722b193a402f773e84  www/game.js
           3f798476386c08a35cabc449795bfde2df9524579c55185f6ee4f6fe05793f59  www/stage.js
           e0f7f742526cc1f17fdf2f3738d6b5a8ecc979c1bab7ed6eb1d93905ee9e1559  www/models.js
           07873b780c830368bc2c7c8cdbffa58ed932c0d93f6d34df48d6cf37aa91f488  www/icon.png
-          379222c986ae2052a2c5e9bf63bbf2fb9af35e43178f7c1f0a099a5375715b29  www/models/partner.js
-          d091c402e5a96019a35e4d9e68faa7f2137e6f3745089c3216407204d7c378fe  www/models/wilds1.js
-          f35e88e28850ad41b2d4636646f1b8a7422b792bea465e8e24f5b9643bc6eec4  www/models/wilds2.js
+          5fa8331ad92ce44fe32b2544a1607aa1ae7968068bf0ded3c4234a5a25cbc027  www/models/partner.js
+          7829c8f4fd6bdf4a8308a2a74f5f827dddb74380380e91a74d8fe6a28cbbd186  www/models/wilds1.js
+          4ef8a10e6691e7fa971f349cd57b83a79f16a1c427bf17f18a6a1877b2015315  www/models/wilds2.js
           3e690ac7d180b0aadf0891bea39eec643e29e2d3e75c99b18689518665f69ba6  www/vendor/three.module.min.js
           705960c3281a5765ecc0b59bd4ed7ca59eed165748076bc2fc3e8fdbfeb944b0  www/vendor/fonts/OFL-PressStart2P.txt
           86c5e9c9382cdcc5948704fdfe60f2aa164a719746931219a42736ecd9cefbd3  www/vendor/fonts/OFL-Silkscreen.txt
